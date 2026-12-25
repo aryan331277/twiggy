@@ -2,6 +2,10 @@
 
 Twiggy Genie is a full-stack food delivery commerce backend, Streamable HTTP **MCP Server**, and **Genie** AI web agent built for the 6-city Twiggy dataset (120 restaurants, 3,000 dishes).
 
+- **Live App**: https://twiggy-y4qf.vercel.app/
+- **Live MCP Endpoint**: `https://twiggy-y4qf.vercel.app/mcp`
+- **Live Eval Token Endpoint**: `https://twiggy-y4qf.vercel.app/api/eval/token`
+
 ## Features
 - **M1 Auth & Profile**: Email/password signup & login, JWT auth, per-user isolation, dietary profile (`veg`, `jain`, `eggetarian`, `nonveg`), allergen list, delivery address, and default budget.
 - **M2 Commerce API**: Restaurant & dish search with Haversine distance-based ETA (`prep_minutes + travel_minutes`), closed-restaurant enforcement (`is_open: false`), carts, confirmation-gated orders, and a live order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).

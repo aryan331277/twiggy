@@ -143,7 +143,9 @@ export function signupUser(
   const id = `user_${crypto.randomUUID().slice(0, 12)}`;
   const now = new Date().toISOString();
   const diet = normalizeDiet(input.diet);
-  const allergens = (input.allergens || []).map((a) => a.toLowerCase().trim()).filter(Boolean);
+  const allergens = (input.allergens || [])
+    .map((a) => a.toLowerCase().trim())
+    .filter((a) => Boolean(a) && a !== 'none');
   const budget = typeof input.budget === 'number' && input.budget > 0 ? Math.round(input.budget) : 500;
 
   db.prepare(`
@@ -206,7 +208,7 @@ export function updateUserProfile(
   const address = updates.address?.trim() || (updates.city && city !== current.city ? coords.defaultAddress : current.address);
   const diet = updates.diet ? normalizeDiet(updates.diet) : current.diet;
   const allergens = updates.allergens
-    ? updates.allergens.map((a) => a.toLowerCase().trim()).filter(Boolean)
+    ? updates.allergens.map((a) => a.toLowerCase().trim()).filter((a) => Boolean(a) && a !== 'none')
     : current.allergens;
   const budget = typeof updates.budget === 'number' && updates.budget > 0 ? Math.round(updates.budget) : current.budget;
   const name = updates.name?.trim() || current.name;
@@ -233,7 +235,9 @@ export function createEvalUser(
   const city = normalizeCity(profile.city);
   const coords = CITY_COORDS[city];
   const diet = normalizeDiet(profile.diet);
-  const allergens = (profile.allergens || []).map((a) => a.toLowerCase().trim()).filter(Boolean);
+  const allergens = (profile.allergens || [])
+    .map((a) => a.toLowerCase().trim())
+    .filter((a) => Boolean(a) && a !== 'none');
   const budget = typeof profile.budget === 'number' && profile.budget > 0 ? Math.round(profile.budget) : 500;
   const now = new Date().toISOString();
 

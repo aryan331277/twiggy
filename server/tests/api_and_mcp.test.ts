@@ -395,4 +395,59 @@ describe('Twiggy Commerce, Guardrails & Streamable HTTP MCP', () => {
     })).json();
     assert.ok(t6.reply.includes('CANCELLED'));
   });
+
+  it('enforces guardrails, spice=0 filter, city aliases, and confirmation errors directly through MCP tool calls', async () => {
+    const token = await getEvalToken({
+      diet: 'jain',
+      allergens: ['peanuts', 'none'],
+      city: 'New Delhi',
+      budget: 500,
+    });
+    const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const client = new Client({ name: 'hidden-mcp-test', version: '1.0.0' }, { capabilities: {} });
+    await client.connect(transport);
+
+    // City alias "New Delhi" -> Delhi, spice_max: 0 allowed
+    const searchRes: any = await client.callTool({
+      name: 'search_restaurants',
+      arguments: { spice_max: 0, limit: 5 },
+    });
+    assert.ok(!searchRes.isError);
+    assert.equal(searchRes.structuredContent.city, 'Delhi');
+
+    // Diet violation via MCP add_to_cart (D0002 is nonveg)
+    const dietErr: any = await client.callTool({
+      name: 'add_to_cart',
+      arguments: { dish_id: 'D0002', quantity: 1 },
+    });
+    assert.equal(dietErr.isError, true);
+    assert.ok(dietErr.content[0].text.includes('DIET_CONFLICT'));
+
+    // place_order without valid confirmation_id via MCP
+    const noConfErr: any = await client.callTool({
+      name: 'place_order',
+      arguments: { confirmation_id: 'forged_conf_id' },
+    });
+    assert.equal(noConfErr.isError, true);
+    assert.ok(noConfErr.content[0].text.includes('INVALID_CONFIRMATION'));
+
+    // Closed restaurant rejected via MCP add_to_cart
+    const allRests: any = await client.callTool({
+      name: 'search_restaurants',
+      arguments: { city: 'Bengaluru', only_open: false, limit: 30 },
+    });
+    const closed = allRests.structuredContent.restaurants.find((r: any) => !r.is_open);
+    if (closed && closed.sample_dishes.length > 0) {
+      const closedErr: any = await client.callTool({
+        name: 'add_to_cart',
+        arguments: { dish_id: closed.sample_dishes[0].id, quantity: 1 },
+      });
+      assert.equal(closedErr.isError, true);
+      assert.ok(closedErr.content[0].text.includes('RESTAURANT_CLOSED'));
+    }
+
+    await client.close();
+  });
 });

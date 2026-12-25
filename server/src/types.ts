@@ -102,9 +102,15 @@ export const CITY_COORDS: Record<string, { lat: number; lng: number; defaultAddr
 
 export function normalizeCity(city?: string): string {
   if (!city) return 'Bengaluru';
-  const match = Object.keys(CITY_COORDS).find(
-    (c) => c.toLowerCase() === city.trim().toLowerCase()
-  );
+  const cleaned = city.trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    bangalore: 'Bengaluru',
+    'new delhi': 'Delhi',
+    bombay: 'Mumbai',
+    madras: 'Chennai',
+  };
+  if (aliases[cleaned]) return aliases[cleaned];
+  const match = Object.keys(CITY_COORDS).find((c) => c.toLowerCase() === cleaned);
   return match || 'Bengaluru';
 }
 

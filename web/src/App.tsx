@@ -86,6 +86,20 @@ const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
 const COMMON_ALLERGENS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'];
 const ORDER_STEPS = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
 
+function renderFormattedText(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
 export default function App() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('twiggy_token'));
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -637,7 +651,9 @@ export default function App() {
                       ))}
                     </div>
                   )}
-                  <div className="whitespace-pre-wrap">{m.content || (streaming ? 'Thinking...' : '')}</div>
+                  <div className="whitespace-pre-wrap">
+                    {m.content ? renderFormattedText(m.content) : streaming ? 'Thinking...' : ''}
+                  </div>
                 </div>
               </div>
             ))}
