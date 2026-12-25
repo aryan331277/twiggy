@@ -1,4 +1,4 @@
-[
+export const DISHES_DATA: any[] = [
  {
   "id": "D0001",
   "restaurant_id": "R001",
@@ -41257,4 +41257,5 @@
   "prep_minutes": 12,
   "rating": 4.4
  }
-]
+] as const;
+

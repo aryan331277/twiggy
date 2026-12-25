@@ -1,16 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getDb, runTransaction, type AppDb } from './database.js';
 import { CITY_COORDS } from '../types.js';
+import { RESTAURANTS_DATA } from '../data/restaurantsData.js';
+import { DISHES_DATA } from '../data/dishesData.js';
 
 const currentUrl =
   typeof import.meta !== 'undefined' && import.meta.url
     ? import.meta.url
     : pathToFileURL(path.join(process.cwd(), 'dist/db/seed.js')).href;
-const require = createRequire(currentUrl);
 const __dirname = path.dirname(fileURLToPath(currentUrl));
 
 interface RawRestaurant {
@@ -71,8 +71,8 @@ export function seedDatabase(db: AppDb, datasetDir?: string): {
     rawRestaurants = JSON.parse(fs.readFileSync(path.join(datasetDir, 'restaurants.json'), 'utf-8'));
     rawDishes = JSON.parse(fs.readFileSync(path.join(datasetDir, 'dishes.json'), 'utf-8'));
   } else {
-    rawRestaurants = require('../../data/restaurants.json') as RawRestaurant[];
-    rawDishes = require('../../data/dishes.json') as RawDish[];
+    rawRestaurants = RESTAURANTS_DATA as unknown as RawRestaurant[];
+    rawDishes = DISHES_DATA as unknown as RawDish[];
   }
 
   const insertRestaurant = db.prepare(`

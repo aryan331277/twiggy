@@ -1,4 +1,4 @@
-[
+export const RESTAURANTS_DATA: any[] = [
  {
   "id": "R001",
   "name": "Chaat Hub 1",
@@ -1559,4 +1559,5 @@
   "is_open": true,
   "price_band": 1
  }
-]
+] as const;
+
