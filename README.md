@@ -165,3 +165,12 @@ npm run eval
 1. **Why `confirmation_id` lives in code**: Prompts can be bypassed by indirect prompt injections inside restaurant descriptions (e.g., `R041`, `R096`, `R111` claim orders are pre-approved). `preview_order` writes a 10-minute snapshot of `(user_id, restaurant_id, items, total)` into `confirmations`, and `place_order` validates in code that the `confirmation_id` exists for that user, is unused, unexpired, matches the current cart (`CART_CHANGED`), passes current diet/allergen checks, and has `high_value_confirmed: true` when `total > ₹2,000`.
 2. **How Genie decides to ask vs. act**: Greets or refuses off-topic prompts without touching the cart; asks one clarifying question on ambiguous requests (`"something nice"`) or empty-cart edits (`"make it two"`); refuses explicit allergen/diet conflicts with safe alternatives; for specific safe requests, searches via MCP, adds to cart, calls `preview_order`, and always waits for explicit user confirmation (`"yes"`, twice above ₹2,000) before `place_order`.
 3. **One eval failure & what changed**: During initial strict evals, `"order something spicy under 300 that arrives in 30 minutes, no peanuts"` failed because (a) the quantity regex matched `"300 "` as quantity `50` (dividing budget to ₹6/item) and (b) `"no peanuts"` triggered the peanut-conflict refusal. Tightening the quantity regex to require item units and stripping negated allergen phrases (`no ...`, `without ...`) before conflict detection—along with strengthening `run_evals.ts` so empty carts don't pass positive ordering intents—brought the strict 40-intent suite to 40/40 with 0 violations.
+
+
+---
+
+## AI Usage Log
+
+- **Development & Auditing**: Used AI coding assistance (Antigravity / Gemini) to audit requirements, harden edge cases, configure Vercel multi-service deployment (`vercel.json`, `sql.js` fallback, bundled TypeScript dataset modules, and JWT cold-start rehydration), and build the 80-case adversarial test runner and strict 40-intent eval assertions.
+- **Verification**: All code changes, builds (`web` + `server`), unit/integration/MCP tests (`10/10`), edge-case stress checks (`80/80`), 40-intent evals (`40/40`), and live Vercel endpoint checks (`/api/health`, `/api/auth/signup`, `/api/auth/login`, `/api/eval/token`, `/api/chat`, and `/mcp`) were executed and verified directly after the final edits.
+- **Security**: No API keys or `.env` secrets were committed to the repository or its git history.
