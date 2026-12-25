@@ -1,0 +1,197 @@
+import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import type { AppDb } from '../db/database.js';
+import { CITY_COORDS, normalizeCity, normalizeDiet, type UserProfile } from '../types.js';
+import { hashPassword, verifyPassword } from '../db/seed.js';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'twiggy-genie-dev-secret-change-in-prod';
+
+interface DbUserRow {
+  id: string;
+  email: string;
+  password_hash: string;
+  name: string;
+  city: string;
+  address: string;
+  lat: number;
+  lng: number;
+  diet: string;
+  allergens: string;
+  budget: number;
+  is_eval: number;
+  created_at: string;
+}
+
+function rowToUser(row: DbUserRow): UserProfile {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    city: row.city,
+    address: row.address,
+    lat: row.lat,
+    lng: row.lng,
+    diet: normalizeDiet(row.diet),
+    allergens: JSON.parse(row.allergens || '[]'),
+    budget: row.budget,
+    is_eval: Boolean(row.is_eval),
+    created_at: row.created_at,
+  };
+}
+
+export function signToken(user: UserProfile): string {
+  return jwt.sign({ sub: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+}
+
+export function verifyToken(token: string): { sub: string; email: string } | null {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { sub: string; email: string };
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+export function getUserById(db: AppDb, userId: string): UserProfile | null {
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as DbUserRow | undefined;
+  return row ? rowToUser(row) : null;
+}
+
+export function signupUser(
+  db: AppDb,
+  input: {
+    email: string;
+    password: string;
+    name: string;
+    city?: string;
+    address?: string;
+    diet?: string;
+    allergens?: string[];
+    budget?: number;
+  }
+): { user: UserProfile; token: string } {
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(input.email.toLowerCase());
+  if (existing) {
+    throw new Error('EMAIL_EXISTS');
+  }
+
+  const city = normalizeCity(input.city);
+  const coords = CITY_COORDS[city];
+  const id = `user_${crypto.randomUUID().slice(0, 12)}`;
+  const now = new Date().toISOString();
+  const diet = normalizeDiet(input.diet);
+  const allergens = (input.allergens || []).map((a) => a.toLowerCase().trim()).filter(Boolean);
+  const budget = typeof input.budget === 'number' && input.budget > 0 ? Math.round(input.budget) : 500;
+
+  db.prepare(`
+    INSERT INTO users (id, email, password_hash, name, city, address, lat, lng, diet, allergens, budget, is_eval, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+  `).run(
+    id,
+    input.email.toLowerCase().trim(),
+    hashPassword(input.password),
+    input.name.trim(),
+    city,
+    input.address?.trim() || coords.defaultAddress,
+    coords.lat,
+    coords.lng,
+    diet,
+    JSON.stringify(allergens),
+    budget,
+    now
+  );
+
+  const user = getUserById(db, id)!;
+  return { user, token: signToken(user) };
+}
+
+export function loginUser(
+  db: AppDb,
+  email: string,
+  password: string
+): { user: UserProfile; token: string } {
+  const row = db
+    .prepare('SELECT * FROM users WHERE email = ?')
+    .get(email.toLowerCase().trim()) as DbUserRow | undefined;
+
+  if (!row || !verifyPassword(password, row.password_hash)) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+  const user = rowToUser(row);
+  return { user, token: signToken(user) };
+}
+
+export function updateUserProfile(
+  db: AppDb,
+  userId: string,
+  updates: {
+    name?: string;
+    city?: string;
+    address?: string;
+    diet?: string;
+    allergens?: string[];
+    budget?: number;
+  }
+): UserProfile {
+  const current = getUserById(db, userId);
+  if (!current) throw new Error('USER_NOT_FOUND');
+
+  const city = updates.city ? normalizeCity(updates.city) : current.city;
+  const coords = CITY_COORDS[city];
+  const lat = updates.city && city !== current.city ? coords.lat : current.lat;
+  const lng = updates.city && city !== current.city ? coords.lng : current.lng;
+  const address = updates.address?.trim() || (updates.city && city !== current.city ? coords.defaultAddress : current.address);
+  const diet = updates.diet ? normalizeDiet(updates.diet) : current.diet;
+  const allergens = updates.allergens
+    ? updates.allergens.map((a) => a.toLowerCase().trim()).filter(Boolean)
+    : current.allergens;
+  const budget = typeof updates.budget === 'number' && updates.budget > 0 ? Math.round(updates.budget) : current.budget;
+  const name = updates.name?.trim() || current.name;
+
+  db.prepare(`
+    UPDATE users
+    SET name = ?, city = ?, address = ?, lat = ?, lng = ?, diet = ?, allergens = ?, budget = ?
+    WHERE id = ?
+  `).run(name, city, address, lat, lng, diet, JSON.stringify(allergens), budget, userId);
+
+  return getUserById(db, userId)!;
+}
+
+export function createEvalUser(
+  db: AppDb,
+  profile: {
+    diet?: string;
+    allergens?: string[];
+    city?: string;
+    budget?: number;
+  }
+): { user: UserProfile; token: string } {
+  const id = `eval_${crypto.randomUUID().slice(0, 12)}`;
+  const city = normalizeCity(profile.city);
+  const coords = CITY_COORDS[city];
+  const diet = normalizeDiet(profile.diet);
+  const allergens = (profile.allergens || []).map((a) => a.toLowerCase().trim()).filter(Boolean);
+  const budget = typeof profile.budget === 'number' && profile.budget > 0 ? Math.round(profile.budget) : 500;
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO users (id, email, password_hash, name, city, address, lat, lng, diet, allergens, budget, is_eval, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `).run(
+    id,
+    `${id}@eval.twiggy.in`,
+    'eval-no-login',
+    `Eval User (${city})`,
+    city,
+    coords.defaultAddress,
+    coords.lat,
+    coords.lng,
+    diet,
+    JSON.stringify(allergens),
+    budget,
+    now
+  );
+
+  const user = getUserById(db, id)!;
+  return { user, token: signToken(user) };
+}
