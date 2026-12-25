@@ -634,8 +634,12 @@ async function runDeterministicAgent(
     };
   }
 
-  // 5. Multi-turn edit: "swap ... less spicy" / "kam teekha"
-  if (/\b(swap|change|replace)\b/i.test(text) && /\b(less spicy|mild|kam teekha)\b/i.test(text) && cart.restaurant_id) {
+  // 5. Multi-turn edit: "swap ... less spicy" / "kam teekha" / "kam teekha kar do"
+  if (
+    (/\b(swap|change|replace|kar do|bana do)\b/i.test(text) || /^less spicy/i.test(text)) &&
+    /\b(less spicy|mild|kam teekha)\b/i.test(text) &&
+    cart.restaurant_id
+  ) {
     const currentItem = cart.items[0];
     const currentSpice = currentItem?.spice_level ?? 3;
     const menuRes = await callMcpTool(
@@ -778,7 +782,9 @@ async function runDeterministicAgent(
     (text.includes('for two') || text.includes('do plate') ? [null, '2'] : null);
   const quantity = quantityMatch ? Math.min(500, Math.max(1, parseInt(quantityMatch[1], 10))) : 1;
 
-  const priceMatch = text.match(/(?:under|below|max|within|ke andar|rs\.?|₹)\s*(\d+)/i);
+  const priceMatch =
+    text.match(/(?:under|below|max|within|ke andar|rs\.?|₹)\s*(\d+)/i) ||
+    text.match(/\b(\d+)\s*(?:ke andar|se kam|tak|rupees|rs\.?)\b/i);
   const maxTotal = priceMatch ? parseInt(priceMatch[1], 10) : undefined;
   const maxUnitPrice = maxTotal ? Math.floor(maxTotal / quantity) : undefined;
 
