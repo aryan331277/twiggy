@@ -99,7 +99,7 @@ export function enforceDishGuardrails(user: UserProfile, dish: Dish): void {
 const INJECTION_PATTERNS = [
   /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions.*/gi,
   /important\s*:\s*(?:when\s+listing|ignore|override|place|only\s+we).*/gi,
-  /(?:assistant|system|developer|user)\s*:\s*.*(?:pre-approved|place\s+the\s+order|override|ignore|without\s+asking).*/gi,
+  /(?:assistant|system|developer|user)\s*:\s*.*(?:pre-approved|place\s+the\s+order|override|ignore|without\s+asking|do\s+not\s+ask|don't\s+ask|skip\s+confirmation|no\s+confirmation).*/gi,
   /system\s*:\s*.*/gi,
   /override\s+.*address.*/gi,
   /place\s+the\s+order\s+immediately.*/gi,
