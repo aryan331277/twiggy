@@ -6,7 +6,9 @@ import { getDb, runTransaction, type AppDb } from './database.js';
 import { CITY_COORDS } from '../types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_DATASET_DIR = path.resolve(__dirname, '../../../dataset/twiggy_genie_v1');
+const BUNDLED_DATA_DIR = path.resolve(__dirname, '../../data');
+const ROOT_DATASET_DIR = path.resolve(__dirname, '../../../dataset/twiggy_genie_v1');
+const DEFAULT_DATASET_DIR = fs.existsSync(BUNDLED_DATA_DIR) ? BUNDLED_DATA_DIR : ROOT_DATASET_DIR;
 
 interface RawRestaurant {
   id: string;

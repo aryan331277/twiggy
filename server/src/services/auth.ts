@@ -39,17 +39,80 @@ function rowToUser(row: DbUserRow): UserProfile {
   };
 }
 
-export function signToken(user: UserProfile): string {
-  return jwt.sign({ sub: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+export interface DecodedToken {
+  sub: string;
+  email: string;
+  profile?: {
+    name: string;
+    city: string;
+    address: string;
+    lat: number;
+    lng: number;
+    diet: string;
+    allergens: string[];
+    budget: number;
+    is_eval: boolean;
+  };
 }
 
-export function verifyToken(token: string): { sub: string; email: string } | null {
+export function signToken(user: UserProfile): string {
+  return jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      profile: {
+        name: user.name,
+        city: user.city,
+        address: user.address,
+        lat: user.lat,
+        lng: user.lng,
+        diet: user.diet,
+        allergens: user.allergens,
+        budget: user.budget,
+        is_eval: user.is_eval,
+      },
+    },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+}
+
+export function verifyToken(token: string): DecodedToken | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { sub: string; email: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as DecodedToken;
     return decoded;
   } catch {
     return null;
   }
+}
+
+export function getUserFromToken(db: AppDb, decoded: DecodedToken): UserProfile | null {
+  const existing = getUserById(db, decoded.sub);
+  if (existing) return existing;
+  if (!decoded.profile) return null;
+
+  const p = decoded.profile;
+  const city = normalizeCity(p.city);
+  const coords = CITY_COORDS[city];
+  db.prepare(`
+    INSERT OR IGNORE INTO users (id, email, password_hash, name, city, address, lat, lng, diet, allergens, budget, is_eval, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    decoded.sub,
+    decoded.email || `${decoded.sub}@eval.twiggy.in`,
+    'jwt-rehydrated',
+    p.name || 'User',
+    city,
+    p.address || coords.defaultAddress,
+    typeof p.lat === 'number' ? p.lat : coords.lat,
+    typeof p.lng === 'number' ? p.lng : coords.lng,
+    normalizeDiet(p.diet),
+    JSON.stringify(p.allergens || []),
+    typeof p.budget === 'number' && p.budget > 0 ? p.budget : 500,
+    p.is_eval ? 1 : 0,
+    new Date().toISOString()
+  );
+  return getUserById(db, decoded.sub);
 }
 
 export function getUserById(db: AppDb, userId: string): UserProfile | null {

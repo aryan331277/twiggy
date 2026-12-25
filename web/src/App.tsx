@@ -203,19 +203,29 @@ export default function App() {
         ? { email: authEmail, password: authPassword }
         : { email: authEmail, password: authPassword, name: authName, city: authCity, diet: authDiet };
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setAuthError(data.message || 'Authentication failed');
-      return;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const raw = await res.text();
+      let data: any = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        data = { message: `Server returned HTTP ${res.status} (non-JSON)` };
+      }
+      if (!res.ok) {
+        setAuthError(data.message || `Authentication failed (HTTP ${res.status})`);
+        return;
+      }
+      localStorage.setItem('twiggy_token', data.token);
+      setToken(data.token);
+      setUser(data.user);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Network error connecting to server');
     }
-    localStorage.setItem('twiggy_token', data.token);
-    setToken(data.token);
-    setUser(data.user);
   }
 
   function handleLogout() {

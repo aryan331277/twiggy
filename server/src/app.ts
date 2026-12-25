@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { AppDb } from './db/database.js';
 import {
   createEvalUser,
-  getUserById,
+  getUserFromToken,
   loginUser,
   signupUser,
   updateUserProfile,
@@ -61,7 +61,7 @@ export function createApp(db: AppDb): express.Express {
       res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid or expired token' });
       return;
     }
-    const user = getUserById(db, decoded.sub);
+    const user = getUserFromToken(db, decoded);
     if (!user) {
       res.status(401).json({ error: 'UNAUTHORIZED', message: 'User not found' });
       return;

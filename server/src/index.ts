@@ -10,7 +10,12 @@ const seeded = seedDatabase(db);
 console.log(`Database ready (${seeded.restaurants} restaurants, ${seeded.dishes} dishes).`);
 
 const app = createApp(db);
-app.listen(PORT, () => {
-  console.log(`Twiggy Genie server listening on http://localhost:${PORT}`);
-  console.log(`MCP Streamable HTTP endpoint: http://localhost:${PORT}/mcp`);
-});
+
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Twiggy Genie server listening on http://localhost:${PORT}`);
+    console.log(`MCP Streamable HTTP endpoint: http://localhost:${PORT}/mcp`);
+  });
+}
+
+export default app;

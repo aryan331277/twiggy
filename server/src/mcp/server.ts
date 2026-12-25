@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { AppDb } from '../db/database.js';
 import type { UserProfile } from '../types.js';
-import { getUserById, verifyToken } from '../services/auth.js';
+import { getUserFromToken, verifyToken } from '../services/auth.js';
 import {
   addToCart,
   cancelOrder,
@@ -362,7 +362,7 @@ export function createMcpExpressHandler(db: AppDb) {
       return;
     }
 
-    const user = getUserById(db, decoded.sub);
+    const user = getUserFromToken(db, decoded);
     if (!user) {
       res.status(401).json({ error: 'UNAUTHORIZED', message: 'User not found' });
       return;

@@ -3,7 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const defaultDbPath = path.resolve(__dirname, '../../twiggy.db');
+const defaultDbPath = process.env.VERCEL
+  ? '/tmp/twiggy.db'
+  : path.resolve(__dirname, '../../twiggy.db');
 
 export type AppDb = DatabaseSync;
 
@@ -13,7 +15,11 @@ export function getDb(dbPath?: string): DatabaseSync {
   if (dbInstance) return dbInstance;
   const resolved = dbPath || process.env.DATABASE_PATH || defaultDbPath;
   dbInstance = new DatabaseSync(resolved);
-  dbInstance.exec('PRAGMA journal_mode = WAL;');
+  try {
+    dbInstance.exec('PRAGMA journal_mode = WAL;');
+  } catch {
+    // Fallback to default journal mode if WAL unsupported
+  }
   dbInstance.exec('PRAGMA foreign_keys = ON;');
   initSchema(dbInstance);
   return dbInstance;
