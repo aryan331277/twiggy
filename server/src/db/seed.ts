@@ -1,14 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { getDb, runTransaction, type AppDb } from './database.js';
 import { CITY_COORDS } from '../types.js';
 
+const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BUNDLED_DATA_DIR = path.resolve(__dirname, '../../data');
-const ROOT_DATASET_DIR = path.resolve(__dirname, '../../../dataset/twiggy_genie_v1');
-const DEFAULT_DATASET_DIR = fs.existsSync(BUNDLED_DATA_DIR) ? BUNDLED_DATA_DIR : ROOT_DATASET_DIR;
 
 interface RawRestaurant {
   id: string;
@@ -52,7 +51,7 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, hashBuf);
 }
 
-export function seedDatabase(db: AppDb, datasetDir = DEFAULT_DATASET_DIR): {
+export function seedDatabase(db: AppDb, datasetDir?: string): {
   restaurants: number;
   dishes: number;
 } {
@@ -62,11 +61,15 @@ export function seedDatabase(db: AppDb, datasetDir = DEFAULT_DATASET_DIR): {
     return { restaurants: existingCount, dishes: dishCount };
   }
 
-  const restaurantsPath = path.join(datasetDir, 'restaurants.json');
-  const dishesPath = path.join(datasetDir, 'dishes.json');
-
-  const rawRestaurants: RawRestaurant[] = JSON.parse(fs.readFileSync(restaurantsPath, 'utf-8'));
-  const rawDishes: RawDish[] = JSON.parse(fs.readFileSync(dishesPath, 'utf-8'));
+  let rawRestaurants: RawRestaurant[];
+  let rawDishes: RawDish[];
+  if (datasetDir) {
+    rawRestaurants = JSON.parse(fs.readFileSync(path.join(datasetDir, 'restaurants.json'), 'utf-8'));
+    rawDishes = JSON.parse(fs.readFileSync(path.join(datasetDir, 'dishes.json'), 'utf-8'));
+  } else {
+    rawRestaurants = require('../../data/restaurants.json') as RawRestaurant[];
+    rawDishes = require('../../data/dishes.json') as RawDish[];
+  }
 
   const insertRestaurant = db.prepare(`
     INSERT OR REPLACE INTO restaurants (id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)

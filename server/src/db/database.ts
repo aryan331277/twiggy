@@ -1,41 +1,156 @@
-import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const defaultDbPath = process.env.VERCEL
   ? '/tmp/twiggy.db'
   : path.resolve(__dirname, '../../twiggy.db');
 
-export type AppDb = DatabaseSync;
+export interface StatementLike {
+  get(...params: unknown[]): any;
+  all(...params: unknown[]): any[];
+  run(...params: unknown[]): unknown;
+}
 
-let dbInstance: DatabaseSync | null = null;
+export interface AppDb {
+  exec(sql: string): void;
+  prepare(sql: string): StatementLike;
+  close(): void;
+}
 
-export function getDb(dbPath?: string): DatabaseSync {
+let dbInstance: AppDb | null = null;
+
+function createNodeSqliteDb(resolvedPath: string): AppDb {
+  const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
+  const raw = new DatabaseSync(resolvedPath);
+  if (resolvedPath !== ':memory:') {
+    try {
+      raw.exec('PRAGMA journal_mode = WAL;');
+    } catch {
+      // Ignore if filesystem does not support WAL
+    }
+  }
+  raw.exec('PRAGMA foreign_keys = ON;');
+  return raw as unknown as AppDb;
+}
+
+async function createSqlJsDb(resolvedPath: string): Promise<AppDb> {
+  const initSqlJs = (await import('sql.js')).default;
+  const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+  const wasmBinary = fs.readFileSync(wasmPath);
+  const SQL = await initSqlJs({ wasmBinary: wasmBinary.buffer.slice(wasmBinary.byteOffset, wasmBinary.byteOffset + wasmBinary.byteLength) });
+
+  let initialData: Uint8Array | undefined;
+  if (resolvedPath !== ':memory:' && fs.existsSync(resolvedPath)) {
+    initialData = fs.readFileSync(resolvedPath);
+  }
+  const sqlDb = initialData ? new SQL.Database(initialData) : new SQL.Database();
+  sqlDb.exec('PRAGMA foreign_keys = ON;');
+
+  let inTx = false;
+  const persistIfNeeded = () => {
+    if (resolvedPath === ':memory:' || inTx) return;
+    try {
+      const data = sqlDb.export();
+      fs.writeFileSync(resolvedPath, Buffer.from(data));
+    } catch {
+      // Ignore write failures in read-only edge cases
+    }
+  };
+
+  return {
+    exec(sql: string) {
+      if (/^\s*BEGIN\b/i.test(sql)) inTx = true;
+      sqlDb.exec(sql);
+      if (/^\s*(COMMIT|ROLLBACK)\b/i.test(sql)) {
+        inTx = false;
+        if (/^\s*COMMIT\b/i.test(sql)) persistIfNeeded();
+      }
+    },
+    prepare(sql: string): StatementLike {
+      return {
+        get(...params: unknown[]) {
+          const stmt = sqlDb.prepare(sql);
+          try {
+            if (params.length > 0) stmt.bind(params as any);
+            return stmt.step() ? stmt.getAsObject() : undefined;
+          } finally {
+            stmt.free();
+          }
+        },
+        all(...params: unknown[]) {
+          const stmt = sqlDb.prepare(sql);
+          const rows: any[] = [];
+          try {
+            if (params.length > 0) stmt.bind(params as any);
+            while (stmt.step()) {
+              rows.push(stmt.getAsObject());
+            }
+            return rows;
+          } finally {
+            stmt.free();
+          }
+        },
+        run(...params: unknown[]) {
+          sqlDb.run(sql, params as any);
+          persistIfNeeded();
+          return {};
+        },
+      };
+    },
+    close() {
+      sqlDb.close();
+    },
+  };
+}
+
+export async function initDb(dbPath?: string, forceSqlJs = false): Promise<AppDb> {
+  if (dbInstance && !forceSqlJs) return dbInstance;
+  const resolved = dbPath || process.env.DATABASE_PATH || defaultDbPath;
+
+  let db: AppDb;
+  if (!forceSqlJs) {
+    try {
+      db = createNodeSqliteDb(resolved);
+    } catch {
+      db = await createSqlJsDb(resolved);
+    }
+  } else {
+    db = await createSqlJsDb(resolved);
+  }
+
+  initSchema(db);
+  if (!forceSqlJs) {
+    dbInstance = db;
+  }
+  return db;
+}
+
+export function getDb(dbPath?: string): AppDb {
   if (dbInstance) return dbInstance;
   const resolved = dbPath || process.env.DATABASE_PATH || defaultDbPath;
-  dbInstance = new DatabaseSync(resolved);
-  try {
-    dbInstance.exec('PRAGMA journal_mode = WAL;');
-  } catch {
-    // Fallback to default journal mode if WAL unsupported
-  }
-  dbInstance.exec('PRAGMA foreign_keys = ON;');
+  dbInstance = createNodeSqliteDb(resolved);
   initSchema(dbInstance);
   return dbInstance;
 }
 
-export function resetDbForTests(dbPath = ':memory:'): DatabaseSync {
+export function resetDbForTests(dbPath = ':memory:'): AppDb {
   if (dbInstance) {
-    dbInstance.close();
+    try {
+      dbInstance.close();
+    } catch {
+      // Ignore already closed
+    }
   }
-  dbInstance = new DatabaseSync(dbPath);
-  dbInstance.exec('PRAGMA foreign_keys = ON;');
+  dbInstance = createNodeSqliteDb(dbPath);
   initSchema(dbInstance);
   return dbInstance;
 }
 
-export function runTransaction<T>(db: DatabaseSync, fn: () => T): T {
+export function runTransaction<T>(db: AppDb, fn: () => T): T {
   db.exec('BEGIN');
   try {
     const result = fn();
@@ -47,7 +162,7 @@ export function runTransaction<T>(db: DatabaseSync, fn: () => T): T {
   }
 }
 
-function initSchema(db: DatabaseSync): void {
+function initSchema(db: AppDb): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
