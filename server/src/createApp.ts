@@ -335,7 +335,7 @@ export function createApp(db: AppDb): express.Express {
   const currentUrl =
     typeof import.meta !== 'undefined' && import.meta.url
       ? import.meta.url
-      : pathToFileURL(path.join(process.cwd(), 'dist/app.js')).href;
+      : pathToFileURL(path.join(process.cwd(), 'dist/createApp.js')).href;
   const __dirname = path.dirname(fileURLToPath(currentUrl));
   const webDist = path.resolve(__dirname, '../../web/dist');
   if (fs.existsSync(webDist)) {

@@ -3,7 +3,8 @@
   "services": {
     "server": {
       "root": "server",
-      "framework": "express"
+      "framework": "express",
+      "entrypoint": "src/index.ts"
     },
     "web": {
       "root": "web",

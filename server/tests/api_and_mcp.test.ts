@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { resetDbForTests } from '../src/db/database.js';
 import { seedDatabase } from '../src/db/seed.js';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/createApp.js';
 
 let server: http.Server;
 let baseUrl: string;

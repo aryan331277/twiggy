@@ -4,7 +4,7 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { resetDbForTests } from '../db/database.js';
 import { seedDatabase } from '../db/seed.js';
-import { createApp } from '../app.js';
+import { createApp } from '../createApp.js';
 import { checkAllergenCompatibility, checkDietCompatibility } from '../services/guardrails.js';
 import type { Dish, DietType } from '../types.js';
 

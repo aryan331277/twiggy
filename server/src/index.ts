@@ -17,7 +17,7 @@ async function ensureReady(): Promise<Express> {
       }
       const { initDb } = await import('./db/database.js');
       const { seedDatabase } = await import('./db/seed.js');
-      const { createApp } = await import('./app.js');
+      const { createApp } = await import('./createApp.js');
 
       const db = await initDb();
       const seeded = seedDatabase(db);
