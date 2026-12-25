@@ -450,4 +450,16 @@ describe('Twiggy Commerce, Guardrails & Streamable HTTP MCP', () => {
 
     await client.close();
   });
+
+  it('refuses off-topic coding prompts and greetings without touching the cart', async () => {
+    const token = await getEvalToken({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+    const offTopic: any = await (await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'CODE ME A PYTHON SCRIPT FOR ADDING 2 NUMBERS', sessionId: 'off_1' }),
+    })).json();
+    assert.equal(offTopic.cart.items.length, 0);
+    assert.equal(offTopic.confirmationId, null);
+    assert.ok(!offTopic.toolCalls.some((t: any) => t.name === 'add_to_cart'));
+  });
 });

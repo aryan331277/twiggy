@@ -119,6 +119,7 @@ function buildSystemPrompt(db: AppDb, user: UserProfile, session: GenieSessionSt
     `5. Always call preview_order and show the cart summary (items, total, ETA) and wait for explicit user confirmation ("yes") before calling place_order.`,
     `6. If preview_order sets requires_high_value_confirmation=true (total > ₹2,000), ask the user to confirm again explicitly before calling place_order with high_value_confirmed=true.`,
     `7. Understand both English and Hinglish (e.g. "do kar do", "haan", "theek hai", "kam teekha").`,
+    `8. If the user asks an off-topic / non-food request (e.g. coding, math, general trivia), politely explain you are Twiggy's food-ordering assistant and do NOT search or modify the cart.`,
   ].join('\n');
 }
 
@@ -767,6 +768,46 @@ async function runDeterministicAgent(
       prefs.favorite_cuisines.length > 0 ? ` Like ${prefs.favorite_cuisines[0]}?` : '';
     return {
       reply: `I'd love to help with ${meal} in ${user.city}! What cuisine or spice level are you in the mood for, and do you have a budget in mind?${prefHint}`,
+      cart,
+      confirmationId: session.pendingConfirmationId,
+      awaitingHighValueConfirmation: session.pendingHighValue,
+      lastOrderId: session.lastOrderId,
+      usage: { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 },
+    };
+  }
+
+  // 6b. Greetings & off-topic guard (do not add food on coding/math/general prompts)
+  const isGreeting = /^(hi|hello|hey|namaste|yo|hola|good morning|good evening|good afternoon|who are you|help|what can you do)[!?. ]*$/i.test(
+    text
+  );
+  if (isGreeting) {
+    return {
+      reply: `Namaste! I'm **Genie**, your Twiggy food-ordering assistant in **${user.city}** (diet: **${user.diet}**). Tell me what you'd like to eat—like *"something spicy under ₹300 in 30 minutes"*—and I'll find safe options for you!`,
+      cart,
+      confirmationId: session.pendingConfirmationId,
+      awaitingHighValueConfirmation: session.pendingHighValue,
+      lastOrderId: session.lastOrderId,
+      usage: { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 },
+    };
+  }
+
+  const hasFoodIntent =
+    /\b(order|food|eat|hungry|craving|meal|lunch|dinner|breakfast|snack|khana|mangao|bhejo|chahiye|restaurant|menu|dish|cuisine|biryani|dosa|idli|upma|vada|paneer|chicken|mutton|prawn|fish|egg|rice|fried rice|noodles|curry|dal|roti|naan|paratha|thali|chaat|pani puri|momo|pizza|burger|wrap|roll|salad|soup|dessert|sweet|gulab|kheer|halwa|ice cream|chikki|kulfi|chai|coffee|juice|lassi|spicy|teekha|hot|masaledar|mild|light|veg|vegetarian|jain|eggetarian|nonveg|non-veg|south indian|north indian|chinese|street food|healthy|seafood|gluten|dairy|peanut|soy|shellfish|allergic|under|below|ke andar|se kam|minutes?|mins?)\b/i.test(
+      text
+    ) ||
+    /₹|\brs\.?\s*\d+|\bfrom\s+[a-z0-9\s]+/i.test(text);
+
+  const isExplicitOffTopic =
+    /\b(python|javascript|typescript|java|c\+\+|golang|rust|sql query|code me|write a (?:script|program|function|poem|essay)|algorithm|fibonacci|factorial)\b/i.test(
+      text
+    ) &&
+    !/\b(biryani|dosa|idli|paneer|chicken|prawn|egg|curry|noodles|dessert|food|eat|hungry|lunch|dinner|breakfast|restaurant|dish)\b/i.test(
+      text
+    );
+
+  if (isExplicitOffTopic || !hasFoodIntent) {
+    return {
+      reply: `I'm **Genie**, your Twiggy food-ordering assistant—I can't help with coding or general questions, so I didn't touch your cart. Tell me what you'd like to eat (e.g., *"spicy veg under ₹300 in 30 mins"* or *"jain lunch"*) and I'll find safe options!`,
       cart,
       confirmationId: session.pendingConfirmationId,
       awaitingHighValueConfirmation: session.pendingHighValue,
