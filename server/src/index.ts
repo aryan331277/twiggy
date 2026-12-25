@@ -1,8 +1,4 @@
-import 'dotenv/config';
 import express, { type Express } from 'express';
-import { initDb } from './db/database.js';
-import { seedDatabase } from './db/seed.js';
-import { createApp } from './app.js';
 
 const PORT = Number(process.env.PORT || 3001);
 
@@ -14,6 +10,15 @@ async function ensureReady(): Promise<Express> {
   if (innerApp) return innerApp;
   if (!initPromise) {
     initPromise = (async () => {
+      try {
+        await import('dotenv/config');
+      } catch {
+        // Optional in serverless environments
+      }
+      const { initDb } = await import('./db/database.js');
+      const { seedDatabase } = await import('./db/seed.js');
+      const { createApp } = await import('./app.js');
+
       const db = await initDb();
       const seeded = seedDatabase(db);
       console.log(`Database ready (${seeded.restaurants} restaurants, ${seeded.dishes} dishes).`);

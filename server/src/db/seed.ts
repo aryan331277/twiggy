@@ -2,12 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getDb, runTransaction, type AppDb } from './database.js';
 import { CITY_COORDS } from '../types.js';
 
-const require = createRequire(import.meta.url);
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const currentUrl =
+  typeof import.meta !== 'undefined' && import.meta.url
+    ? import.meta.url
+    : pathToFileURL(path.join(process.cwd(), 'dist/db/seed.js')).href;
+const require = createRequire(currentUrl);
+const __dirname = path.dirname(fileURLToPath(currentUrl));
 
 interface RawRestaurant {
   id: string;
@@ -139,7 +143,7 @@ export function seedDatabase(db: AppDb, datasetDir?: string): {
   return { restaurants: rawRestaurants.length, dishes: rawDishes.length };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(currentUrl);
 if (isMain) {
   const db = getDb();
   const result = seedDatabase(db);

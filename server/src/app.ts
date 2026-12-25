@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AppDb } from './db/database.js';
 import {
   createEvalUser,
@@ -332,7 +332,11 @@ export function createApp(db: AppDb): express.Express {
   app.all('/mcp', mcpHandler);
 
   // Serve built React frontend if present
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const currentUrl =
+    typeof import.meta !== 'undefined' && import.meta.url
+      ? import.meta.url
+      : pathToFileURL(path.join(process.cwd(), 'dist/app.js')).href;
+  const __dirname = path.dirname(fileURLToPath(currentUrl));
   const webDist = path.resolve(__dirname, '../../web/dist');
   if (fs.existsSync(webDist)) {
     app.use(express.static(webDist));

@@ -1,10 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const require = createRequire(import.meta.url);
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const currentUrl =
+  typeof import.meta !== 'undefined' && import.meta.url
+    ? import.meta.url
+    : pathToFileURL(path.join(process.cwd(), 'dist/db/database.js')).href;
+const require = createRequire(currentUrl);
+const __dirname = path.dirname(fileURLToPath(currentUrl));
 const defaultDbPath = process.env.VERCEL
   ? '/tmp/twiggy.db'
   : path.resolve(__dirname, '../../twiggy.db');
